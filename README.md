@@ -70,3 +70,25 @@ Tkinter 데스크톱 앱에서 사진을 선택하면 로컬 EasyOCR이 과목�
 - [브라우저로 상세 설명 보기](https://p2terghks.github.io/study-notes/%EC%A1%B8%EC%97%85%ED%98%84%ED%99%A92/CODE_GUIDE.html)
 
 HTML·JavaScript 화면과 Flask/Python OCR 서버로 구성합니다. 설명 문서는 웹에서 열 수 있고, 실제 앱은 Python 서버를 실행해야 합니다.
+
+## 저장소 구조
+
+| 경로 | 내용 |
+| --- | --- |
+| [docs/](docs/) | 주제별 학습 노트와 GitHub Pages 가이드 |
+| [docs/quick-reference/](docs/quick-reference/) | 기술별 빠른 참조와 실습 자료 |
+| [examples/](examples/) | 수강신청 프로젝트와 언어별 예제 |
+| [src/guides/](src/guides/) | Kubernetes · Terraform 가이드 원본과 생성 스크립트 |
+| [saa-daily/](saa-daily/) | AWS SAA 일일 퀴즈와 날짜별 아카이브 |
+| [on-premises/](on-premises/) | 온프레미스 서버 초기 설정 가이드 |
+| [cloudtrail-analysis/](cloudtrail-analysis/) | CloudTrail 로그 분석 R 실습 |
+| [graduation-photo-ai/](graduation-photo-ai/) | Streamlit 졸업요건 확인 앱과 입력 데이터 |
+| [졸업현황2/](졸업현황2/) | Flask · HTML 졸업요건 확인 앱 |
+| [cap_graduate_v2/](cap_graduate_v2/) | Tkinter 졸업요건 확인 앱 |
+
+### 추가 학습 자료
+
+- [AI · Python 요약](docs/ai-python-summary.md)
+- [네트워크 보안 요약](docs/network-security-summary.md)
+- [네트워크 프로그래밍 가이드](https://p2terghks.github.io/study-notes/docs/network-programming-guide.html)
+- [R 실습 요약](docs/r-practice-summary.md)
