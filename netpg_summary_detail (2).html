@@ -180,12 +180,22 @@ svg{max-width:100%;height:auto;display:block;margin:0 auto}
   <a class="sub" href="#j3-socket">DatagramSocket</a>
   <a class="sub" href="#j3-ex">문자열 송수신</a>
   <a class="sub" href="#j3-echo">완성 Echo 예제 / 실수</a>
-  <a class="top" href="#gl">8. 용어 사전</a>
+  <a class="top" href="#j4">8. JavaNet 4 · TCP</a>
+  <a class="sub" href="#j4-api">Socket / ServerSocket</a>
+  <a class="sub" href="#j4-flow">스트림 / 줄바꿈 / flush</a>
+  <a class="sub" href="#j4-ex">DayTime / 완성 Echo 예제</a>
+  <a class="top" href="#j5">9. JavaNet 5 · 다중 접속</a>
+  <a class="sub" href="#j5-thread">Thread / Runnable</a>
+  <a class="sub" href="#j5-sync">경쟁 상태 / synchronized</a>
+  <a class="sub" href="#j5-wait">wait / notify / Lock</a>
+  <a class="sub" href="#j5-multi">완성 다중 접속 서버</a>
+  <a class="sub" href="#j5-chat">채팅 중계 / 공유 자원</a>
+  <a class="top" href="#gl">10. 용어 사전</a>
 </nav>
 
 <main>
 <h1>네트워크 프로그래밍 상세 정리</h1>
-<p class="lead">KorNU IT NetPG · 기초편(Lecture 01~07, Report #4) + Lecture 08~10 (다중 접속 서버) + JavaNet 1~3 (I/O Stream · 인터넷 주소 · UDP) · 초보자용 상세판</p>
+<p class="lead">KorNU IT NetPG · 기초편(Lecture 01~07, Report #4) + Lecture 08~10 (다중 접속 서버) + JavaNet 1~5 (I/O Stream · 인터넷 주소 · UDP · TCP · 스레드/다중 접속) · 초보자용 상세판</p>
 
 <div class="card">
 <b>이 문서의 글자 색 규칙</b><br>
@@ -2059,9 +2069,153 @@ public class UDPEchoClient {
 # 에코 실습은 별도로:
 # 터미널 1: java UDPEchoServer
 # 터미널 2: java UDPEchoClient</code></pre><table><tr><th>흔한 실수</th><th>이유·해결</th></tr><tr><td>new String(buf)로 전체 출력</td><td>뒤에 남은 0 또는 과거 데이터까지 해석. getOffset(), getLength() 사용</td></tr><tr><td>문자열 length()를 패킷 길이로 사용</td><td>UTF-8 한글은 여러 바이트. 인코딩한 byte[].length 사용</td></tr><tr><td>같은 수신 패킷을 길이 복구 없이 반복 사용</td><td>직전 수신 길이가 다음 수신 용량을 제한. receive 전 setLength(buf.length)</td></tr><tr><td>응답에 항상 127.0.0.1:10000 사용</td><td>원문의 특정 클라이언트만 지원. 수신 패킷 주소·포트로 응답</td></tr><tr><td>버퍼 전체를 에코로 전송</td><td>실제 수신한 length만 전송</td></tr><tr><td>서버 없이 클라이언트부터 실행</td><td>데이터가 유실되거나 수신 대기. 서버 먼저 실행하고 타임아웃 설정</td></tr></table><div class="box ok"><b class="t">점검문제</b>① 송신용과 수신용 패킷의 차이는? → 송신용은 목적지 주소·포트가 필요합니다.<br>② receive()는 몇 개의 데이터그램을 받는가? → 한 개입니다.<br>③ receive()가 반환한 뒤 확인할 값은? → 데이터·offset·실제 length·송신자 주소·포트입니다.<br>④ C UDP와 연결하면? → DatagramSocket은 socket/bind, send는 sendto, receive는 recvfrom의 역할에 대응합니다.</div></section>
-<!-- ================= 8. GLOSSARY ================= -->
+<section class="lec" id="j4"><h2 class="lec-title">8. JavaNet 4 · TCP 프로그래밍</h2><p class="lead">Lec14_JavaNet4(TCP).pdf · PDF 1~9쪽(슬라이드 1~17). 강의 예제를 학습용으로 재구성하고 오타와 자원 종료 처리를 보완했습니다.</p>
+<h3 id="j4-base">Socket과 ServerSocket · 접수창구와 통신창구</h3><div class="cols"><div class="card"><b>ServerSocket</b><br>서버가 접속을 기다리는 접수창구. accept()로 통신용 Socket을 얻습니다. 자체적으로 본문 입출력 스트림을 제공하지 않습니다.</div><div class="card"><b>Socket</b><br>연결된 상대와 실제 바이트를 주고받는 창구. 클라이언트가 만들거나 서버의 accept()가 반환합니다.</div></div><p>TCP는 순서 있는 바이트 스트림입니다. <b>메시지 경계를 보존하지 않으므로</b> 줄바꿈, 길이 헤더 등 응용 규칙이 필요합니다. 한 번 write한 데이터가 상대의 한 번 read에 그대로 대응하지 않습니다.</p>
+<h3 id="j4-api">생성자와 메서드 상세</h3><table><tr><th>항목</th><th>설명</th></tr><tr><td><code>new Socket(String host, int port)</code></td><td>생성과 동시에 해당 서버로 연결. 호스트 조회 실패는 UnknownHostException, 접속 실패 등은 IOException</td></tr><tr><td><code>new Socket(InetAddress address, int port)</code></td><td>이미 조회한 IP 주소와 원격 포트로 연결</td></tr><tr><td><code>new Socket()</code></td><td>아직 연결하지 않은 소켓. 이후 connect() 호출</td></tr><tr><td><code>connect(SocketAddress endpoint, int timeout)</code></td><td>연결 제한 시간(밀리초)을 지정해 접속</td></tr><tr><td><code>getInputStream() / getOutputStream()</code></td><td>InputStream / OutputStream. 문자 입출력은 Reader/Writer로 변환</td></tr><tr><td><code>getInetAddress() / getPort()</code></td><td>상대방 주소 / 상대방 포트</td></tr><tr><td><code>getLocalAddress() / getLocalPort()</code></td><td>내 주소 / 내 포트. 클라이언트는 보통 임시 포트 사용</td></tr><tr><td><code>isBound() / isConnected() / isClosed()</code></td><td>바인드 이력 / 연결 이력 / 닫힘 여부. isConnected()만으로 현재 상대의 생존을 판단할 수 없음</td></tr><tr><td><code>setSoTimeout(int timeout)</code></td><td>Socket에서는 읽기 대기 제한. 0은 제한 없음</td></tr><tr><td><code>close()</code></td><td>소켓과 연결된 입출력 스트림 종료</td></tr></table><table><tr><th>항목</th><th>설명</th></tr><tr><td><code>new ServerSocket(int port)</code></td><td>로컬 포트에서 접속 대기. 0이면 OS가 빈 포트 배정</td></tr><tr><td><code>new ServerSocket(int port, int backlog)</code></td><td>접속 수락 전 대기 요청 큐 크기를 지정. 실제 한도는 구현·OS에 영향받음</td></tr><tr><td><code>new ServerSocket(int port, int backlog, InetAddress bindAddr)</code></td><td>특정 로컬 주소에 바인드</td></tr><tr><td><code>accept()</code></td><td>접속까지 블로킹 후 새 Socket 반환. 기존 ServerSocket은 계속 접수 가능</td></tr><tr><td><code>getInetAddress() / getLocalPort()</code></td><td>서버가 바인드한 로컬 주소 / 포트</td></tr><tr><td><code>isBound() / isClosed()</code></td><td>바인드 여부 / 닫힘 여부</td></tr><tr><td><code>setSoTimeout(int timeout)</code></td><td>ServerSocket에서는 accept() 대기 제한</td></tr><tr><td><code>close()</code></td><td>접수창구 종료. 이미 accept한 통신용 Socket은 각각 별도로 닫아야 함</td></tr></table><div class="box warn"><b class="t">헷갈리기 쉬운 부분</b>슬라이드의 서버 생성자 두 개에 적힌 Socket은 <b>ServerSocket</b>, Int는 <b>int</b>, bindException은 <b>BindException</b>입니다. BindException과 UnknownHostException은 IOException의 하위 예외입니다. 서버가 실행 중이지 않은 접속 실패와 호스트 이름 조회 실패는 구별합니다. backlog는 전체 동시 서비스 인원 제한이 아닙니다. 낮은 포트 사용 권한은 OS 설정에 따라 다릅니다.</div><h3 id="j4-flow">입출력 순서 · 줄바꿈과 flush</h3><div class="flow"><span>서버: ServerSocket</span><i>→</i><span>accept()</span><i>→</i><span>Socket 스트림</span><i>→</i><span>요청 읽기·응답 쓰기</span></div><div class="flow"><span>클라이언트: Socket 연결</span><i>→</i><span>스트림</span><i>→</i><span>요청+줄바꿈+flush</span><i>→</i><span>응답 읽기</span></div><table><tr><th>항목</th><th>설명</th></tr><tr><td><code>read()</code></td><td>문자 Reader 기준 한 문자 코드, 끝은 -1. 바이트 InputStream의 read()와 구분</td></tr><tr><td><code>readLine()</code></td><td>한 줄 반환. 줄 구분자는 결과에 포함하지 않으며 입력 끝은 null</td></tr><tr><td><code>write(line + &quot;\n&quot;)</code></td><td>줄 단위 프로토콜의 끝을 표시. TCP가 줄바꿈을 자동 추가하지 않음</td></tr><tr><td><code>flush()</code></td><td>출력 버퍼를 하위 스트림으로 밀어냄. 상대의 처리 완료를 보장하지 않음</td></tr><tr><td><code>PrintWriter.println(line)</code></td><td>줄바꿈을 추가. println(line + "\n")은 빈 줄을 하나 더 보낼 수 있음</td></tr></table><div class="box warn"><b class="t">헷갈리기 쉬운 부분</b>양쪽이 먼저 readLine()을 호출하면 서로 기다립니다. 송신 측이 줄바꿈을 누락하거나 버퍼를 flush하지 않아도 수신이 멈춘 것처럼 보입니다. null은 연결의 입력 끝이므로 equals() 전에 확인합니다. 메서드 이름은 readline()이 아니라 <b>readLine()</b>입니다.</div><h3 id="j4-ex">강의 예제 1~4 연결해서 읽기</h3><table><tr><th>항목</th><th>설명</th></tr><tr><td><code>예제 1 · TCP 포트 점검</code></td><td>각 포트에 원격 연결 시도. 연결 성공은 해당 시점에 TCP 접속을 수락한다는 뜻이며 서비스 종류를 확인한 것은 아님. 연결 실패는 미사용·차단·시간초과 등 원인이 다양함. 앞 강의 UDP 예제의 로컬 바인드 점검과 다름</td></tr><tr><td><code>예제 2 · 문자열 송수신</code></td><td>7777번 서버가 한 번 accept 후 한 줄 읽음. 클라이언트는 연결 후 한 줄 전송·flush</td></tr><tr><td><code>예제 3 · DayTime</code></td><td>서버는 연결 직후 날짜 문자열+줄바꿈 전송 후 종료. 클라이언트는 먼저 수신. 강의 포트는 13이며 실습은 1313 등 사용 가능</td></tr><tr><td><code>예제 4 · Echo</code></td><td>서버는 받은 줄을 그대로 돌려줌. 클라이언트는 한 줄 입력 → 전송 → 응답 수신 반복. 강의 포트 7 대신 아래 코드는 7777 사용</td></tr></table><h4>TCPEchoServer.java · 한 클라이언트를 처리하는 기본형</h4><pre><code>import java.io.*;
+import java.net.*;
+import java.nio.charset.StandardCharsets;
+public class TCPEchoServer {
+    public static void main(String[] args) throws IOException {
+        try (ServerSocket listener = new ServerSocket(7777);
+             Socket socket = listener.accept()) {
+            BufferedReader in = new BufferedReader(new InputStreamReader(
+                    socket.getInputStream(), StandardCharsets.UTF_8));
+            BufferedWriter out = new BufferedWriter(new OutputStreamWriter(
+                    socket.getOutputStream(), StandardCharsets.UTF_8));
+            String line;
+            while ((line = in.readLine()) != null) {
+                out.write(line + &quot;\n&quot;);
+                out.flush();
+            }
+        }
+    }
+}</code></pre><h4>TCPEchoClient.java</h4><pre><code>import java.io.*;
+import java.net.*;
+import java.nio.charset.StandardCharsets;
+public class TCPEchoClient {
+    public static void main(String[] args) throws IOException {
+        String host = args.length &gt; 0 ? args[0] : &quot;127.0.0.1&quot;;
+        try (Socket socket = new Socket()) {
+            socket.connect(new InetSocketAddress(host, 7777), 3000);
+            socket.setSoTimeout(5000);
+            BufferedReader keyboard = new BufferedReader(new InputStreamReader(
+                    System.in, StandardCharsets.UTF_8));
+            BufferedReader in = new BufferedReader(new InputStreamReader(
+                    socket.getInputStream(), StandardCharsets.UTF_8));
+            BufferedWriter out = new BufferedWriter(new OutputStreamWriter(
+                    socket.getOutputStream(), StandardCharsets.UTF_8));
+            String line;
+            while ((line = keyboard.readLine()) != null &amp;&amp; !&quot;quit&quot;.equals(line)) {
+                out.write(line + &quot;\n&quot;);
+                out.flush();
+                String reply = in.readLine();
+                if (reply == null) break;
+                System.out.println(reply);
+            }
+        }
+    }
+}</code></pre><p>각 클래스를 같은 이름의 .java 파일로 저장한 뒤 컴파일합니다. 서버를 먼저 실행하고 다른 터미널에서 클라이언트를 실행합니다. quit은 클라이언트가 로컬에서 종료를 선택하는 명령입니다.</p><pre><code>javac TCPEchoServer.java TCPEchoClient.java
+// 터미널 1: java TCPEchoServer
+// 터미널 2: java TCPEchoClient</code></pre><div class="box ok"><b class="t">점검문제</b>① accept()의 반환형은? → Socket.<br>② ServerSocket에서 본문을 읽는가? → accept가 반환한 Socket에서 읽습니다.<br>③ TCP readLine()에서 줄바꿈이 필요한 이유는? → 응용 메시지 끝을 알려주기 위해서입니다.<br>④ 기본 서버가 첫 연결에 머물면? → 다른 클라이언트는 서비스를 기다립니다. 다음 장에서 스레드로 분리합니다.</div></section><section class="lec" id="j5"><h2 class="lec-title">9. JavaNet 5 · 스레드와 다중 클라이언트</h2><p class="lead">Lec15_JavaNet5(Thread_다중접속처리).pdf · PDF 1~11쪽(슬라이드 1~21). 스레드 생성 → 공유 자원 동기화 → 클라이언트별 처리 → 채팅 중계 순서입니다.</p>
+<h3 id="j5-thread">스레드 생성 · Thread와 Runnable</h3><p>스레드는 한 프로세스 안에서 별도로 실행되는 흐름입니다. 각 스레드의 호출 스택은 별도지만 객체는 공유할 수 있습니다. <b>start()가 새 실행 흐름을 시작</b>하고, run() 직접 호출은 현재 스레드에서 보통 메서드를 호출하는 것입니다.</p><pre><code>class Countdown extends Thread {
+    @Override public void run() {
+        for (int i = 10; i &gt;= 0; i--) System.out.println(i);
+    }
+}
+class Task implements Runnable {
+    @Override public void run() {
+        for (int i = 10; i &gt;= 0; i--) System.out.println(i);
+    }
+}
+// main 내부:
+// new Countdown().start();
+// new Thread(new Task(), &quot;worker-A&quot;).start();</code></pre><table><tr><th>항목</th><th>설명</th></tr><tr><td><code>Thread 상속</code></td><td>run() 재정의. Java는 클래스 다중 상속을 허용하지 않으므로 다른 클래스 상속과 양립 불가</td></tr><tr><td><code>Runnable 구현</code></td><td>작업과 Thread 객체를 분리. 다른 클래스를 상속하면서도 구현 가능. Runnable 자체는 고수준 스케줄러가 아니라 작업 인터페이스</td></tr><tr><td><code>start()</code></td><td>동일한 Thread 객체는 한 번만 시작 가능</td></tr><tr><td><code>join()</code></td><td>호출한 쪽이 대상 스레드 종료를 기다림. InterruptedException 처리</td></tr><tr><td><code>sleep(long millis)</code></td><td>현재 실행 중인 스레드 대기. 보유한 synchronized 모니터는 반납하지 않음</td></tr><tr><td><code>interrupt() / isInterrupted()</code></td><td>강제 종료가 아니라 인터럽트 요청 / 상태 확인. sleep·wait·join은 InterruptedException으로 반응할 수 있음</td></tr><tr><td><code>getName() / setName(String)</code></td><td>스레드 이름 조회·지정</td></tr><tr><td><code>getPriority() / setPriority(int)</code></td><td>우선순위 조회·설정. 실행 순서와 공정성의 보장은 아님</td></tr><tr><td><code>activeCount() / yield()</code></td><td>그룹 내 활성 스레드 수의 추정 / 스케줄러에 양보 힌트. 동기화 수단으로 사용하지 않음</td></tr></table><div class="box warn"><b class="t">헷갈리기 쉬운 부분</b>A와 B 스레드 출력이 섞이는 순서는 실행마다 달라질 수 있습니다. Thread.sleep의 시간 인자는 long입니다. isInterrupted()는 “중단할 수 있는가”가 아니라 <b>인터럽트 상태인가</b>를 검사합니다. 인터럽트만으로 일반 Socket의 블로킹 읽기가 항상 종료되지는 않으므로 종료 시 소켓 닫기 등도 고려합니다.</div><h3 id="j5-sync">공유 데이터 · 경쟁 상태와 synchronized</h3><p><code>num++</code>는 읽기 → 증가 → 쓰기로 이루어져 여러 스레드의 갱신이 유실될 수 있습니다. 두 스레드가 각각 10,000번 수행해도 동기화가 없으면 20,000이 보장되지 않습니다. 우연히 20,000이 나와도 안전하다는 증거는 아닙니다.</p><pre><code>public class CounterDemo {
+    static class Counter {
+        private int num;
+        synchronized void increment() { num++; }
+        synchronized int get() { return num; }
+    }
+    public static void main(String[] args) throws InterruptedException {
+        Counter shared = new Counter();
+        Runnable task = () -&gt; {
+            for (int i = 0; i &lt; 10000; i++) shared.increment();
+        };
+        Thread a = new Thread(task);
+        Thread b = new Thread(task);
+        a.start(); b.start();
+        a.join(); b.join();
+        System.out.println(shared.get()); // 20000
+    }
+}</code></pre><table><tr><th>항목</th><th>설명</th></tr><tr><td><code>synchronized 인스턴스 메서드</code></td><td>this 객체 모니터를 획득. 같은 객체를 사용하는 코드끼리 배타 처리</td></tr><tr><td><code>synchronized(lockObject) { ... }</code></td><td>필요한 코드만 임계영역으로 지정. 경쟁하는 코드가 동일한 잠금 객체를 사용해야 함</td></tr><tr><td><code>static synchronized 메서드</code></td><td>해당 클래스의 Class 객체 모니터를 사용</td></tr><tr><td><code>자동 잠금 해제</code></td><td>블록·메서드 종료 시 예외가 발생해도 모니터 반납</td></tr></table><h3 id="j5-wait">조건 대기 · wait / notify / Condition</h3><p>잠금은 동시 접근을 막고, 조건 대기는 작업 가능한 상태가 될 때까지 기다립니다. <code>while (!condition) {}</code> 폴링 대신 wait()로 대기하면 잠금을 반납하고 다른 스레드가 상태를 바꿀 기회를 줍니다.</p><pre><code>class Gate {
+    private boolean ready;
+    synchronized void awaitReady() throws InterruptedException {
+        while (!ready) wait(); // 깨어난 뒤에도 조건을 다시 검사
+    }
+    synchronized void open() {
+        ready = true;
+        notifyAll();
+    }
+}</code></pre><table><tr><th>항목</th><th>설명</th></tr><tr><td><code>wait()</code></td><td>해당 객체의 모니터를 가진 상태에서 호출. 그 모니터를 반납하고 대기. 반환 전 재획득</td></tr><tr><td><code>notify()</code></td><td>같은 객체에서 대기 중인 임의의 한 스레드에 알림. 즉시 잠금 반납은 아님</td></tr><tr><td><code>notifyAll()</code></td><td>해당 객체의 모든 대기 스레드에 알림. 각 스레드는 잠금을 얻고 조건을 다시 검사</td></tr><tr><td><code>while로 조건 검사</code></td><td>불필요한 깨움이나 다른 스레드의 선행 처리에 대비. if만으로 검사하지 않음</td></tr><tr><td><code>ReentrantLock.lock() / unlock()</code></td><td>명시적 잠금. unlock은 반드시 finally에서 실행</td></tr><tr><td><code>lock.newCondition()</code></td><td>같은 잠금에 연결된 별도 조건 대기 집합 생성 가능</td></tr><tr><td><code>Condition.await() / signal() / signalAll()</code></td><td>모니터 wait/notify/notifyAll에 대응. 해당 Lock을 보유한 상태에서 호출</td></tr></table><pre><code>// import java.util.concurrent.locks.*;
+final ReentrantLock lock = new ReentrantLock();
+final Condition available = lock.newCondition();
+// 조건을 기다리는 메서드 내부 (InterruptedException 처리 필요):
+// lock.lock();
+// try {
+//     while (!ready) available.await();
+//     // 공유 데이터 사용
+// } finally { lock.unlock(); }
+// 상태를 바꾸는 쪽도 같은 lock 아래 ready를 갱신하고 available.signalAll();</code></pre><div class="box warn"><b class="t">헷갈리기 쉬운 부분</b>wait/notify는 Thread가 아니라 <b>Object의 메서드</b>입니다. notify가 어느 스레드를 깨울지 지정할 수 없고, 깨어난 스레드도 곧바로 실행되는 것은 아닙니다. 생산자·소비자를 조건별로 나누려면 notEmpty/notFull 같은 서로 다른 Condition을 쓸 수 있습니다. InterruptedException을 무조건 무시하지 말고 전달하거나 인터럽트 상태를 복구합니다. 원문의 sysnchronized, ReentrantLcok 등 철자 오타는 수정해야 합니다.</div><h3 id="j5-multi">클라이언트마다 별도 작업 스레드</h3><div class="flow"><span>메인: accept()</span><i>→</i><span>Socket을 작업자에 전달</span><i>→</i><span>start()</span><i>→</i><span>다음 accept()</span></div><p>메인 스레드는 접속 수락을 반복하고 작업자는 자신의 클라이언트 입출력을 담당합니다. 한 연결의 readLine()이 기다려도 다른 연결을 처리할 수 있습니다. <b>소켓을 작업자에게 넘긴 직후 메인에서 닫으면 안 됩니다.</b></p><h4>MultiEchoServer.java · 클라이언트별 에코</h4><pre><code>import java.io.*;
+import java.net.*;
+import java.nio.charset.StandardCharsets;
+public class MultiEchoServer {
+    public static void main(String[] args) throws IOException {
+        try (ServerSocket listener = new ServerSocket(7777)) {
+            while (true) {
+                Socket client = listener.accept();
+                new Thread(() -&gt; handle(client)).start();
+            }
+        }
+    }
+    static void handle(Socket client) {
+        try (Socket socket = client) {
+            BufferedReader in = new BufferedReader(new InputStreamReader(
+                    socket.getInputStream(), StandardCharsets.UTF_8));
+            BufferedWriter out = new BufferedWriter(new OutputStreamWriter(
+                    socket.getOutputStream(), StandardCharsets.UTF_8));
+            String line;
+            while ((line = in.readLine()) != null) {
+                out.write(line + &quot;\n&quot;);
+                out.flush();
+            }
+        } catch (IOException e) {
+            System.err.println(&quot;클라이언트 처리 종료: &quot; + e.getMessage());
+        }
+    }
+}</code></pre><p>앞 장 TCPEchoClient를 터미널 두 개에서 실행하면 두 연결을 동시에 시험할 수 있습니다. 7777번 포트를 공유하므로 기존 TCPEchoServer를 종료한 뒤 MultiEchoServer를 실행합니다. 클라이언트별 전용 스트림은 분리되지만, 공유 목록·카운터에는 동기화가 필요합니다. 연결마다 무제한 스레드를 만드는 방식은 학습용이며 실제 서버는 동시 작업 수와 대기열도 제한해야 합니다.</p>
+<h3 id="j5-chat">채팅 방식과 MultiChatS 중계 구조</h3><table><tr><th>항목</th><th>설명</th></tr><tr><td><code>1:1 교대식 채팅 (Half-duplex 흐름)</code></td><td>수신 → 키보드 입력 → 응답을 반복. TCP 자체는 양방향이지만 응용 코드가 번갈아 통신하도록 제한</td></tr><tr><td><code>I/O 분리 채팅</code></td><td>키보드 입력·송신과 서버 수신을 별도 흐름으로 실행. 상대가 입력 중이어도 도착한 메시지 출력 가능</td></tr><tr><td><code>TCP_ChatServer_Multi</code></td><td>각 연결을 별도 ServThread로 처리. 모든 작업자가 System.in을 함께 읽으면 하나의 키보드 입력을 두고 경쟁</td></tr><tr><td><code>MultiChatS</code></td><td>서버가 연결별 작업자를 목록에 보관. 한 작업자가 받은 줄을 자신을 제외한 다른 작업자에게 전달</td></tr><tr><td><code>종료 처리</code></td><td>readLine()이 null이면 입력 끝. 예외·정상 종료 모두 finally에서 목록 제거와 소켓 종료</td></tr></table><div class="flow"><span>클라이언트 A</span><i>→</i><span>A 담당 작업자</span><i>→</i><span>서버의 연결 목록</span><i>→</i><span>B·C 출력 스트림</span></div><h4>슬라이드 중계 서버의 공유 자원 보완</h4><p>원문의 ArrayList는 여러 작업자가 add/remove/순회할 때 보호가 필요합니다. 같은 수신자에게 여러 작업자가 동시에 write하므로 <b>연결 목록 보호와 수신자별 출력 보호는 따로 필요</b>합니다. 아래는 핵심 구조를 설명하는 조각이며 단독 실행 코드는 아닙니다.</p><pre><code>// 목록은 동시 순회와 변경을 지원하는 자료구조 사용:
+// final Set&lt;Peer&gt; peers = ConcurrentHashMap.newKeySet();
+// Peer별 출력은 같은 객체의 send 메서드로 직렬화:
+// synchronized void send(String line) throws IOException {
+//     out.write(line + &quot;\n&quot;);
+//     out.flush();
+// }
+// 각 작업자의 처리 흐름:
+// peers.add(this);
+// try {
+//     while ((line = in.readLine()) != null) {
+//         for (Peer peer : peers) {
+//             if (peer == this) continue;
+//             try { peer.send(line); }
+//             catch (IOException e) { peer.close(); }
+//         }
+//     }
+// } finally {
+//     peers.remove(this);
+//     socket.close();
+// }</code></pre><div class="box warn"><b class="t">헷갈리기 쉬운 부분</b>동시 접근 가능한 컬렉션을 써도 메시지 전송 전체가 자동으로 안전해지는 것은 아닙니다. 느린 수신자의 출력이 막히면 중계 작업도 기다리므로 확장 시 수신자별 송신 큐와 제한을 고려합니다. 원문 listner/listener, ServThread/ServerThread 불일치와 start() 뒤 세미콜론 누락을 바로잡고, inputMessage가 null인지 먼저 검사해야 합니다. PDF에 파일명만 제시된 I/O 분리·GUI 예제는 전체 코드가 수록돼 있지 않아 여기서는 구조만 설명했습니다.</div><div class="box ok"><b class="t">점검문제</b>① start와 run 직접 호출은 어떻게 다른가? → 새 실행 흐름 생성 / 현재 흐름의 메서드 호출.<br>② join은 왜 사용하는가? → 작업 종료 후 결과를 확인하려고.<br>③ sleep과 wait의 잠금 차이는? → sleep은 보유 모니터 유지, wait는 대상 모니터 반납.<br>④ 다중 서버에서 main의 주된 역할은? → accept와 작업자 배정.<br>⑤ 중계 서버에서 보호할 공유 자원 두 가지는? → 연결 목록과 각 수신자의 출력 스트림.</div></section>
+<!-- ================= 10. GLOSSARY ================= -->
 <section class="lec" id="gl">
-<h2 class="lec-title">8. 초보자용 용어 사전</h2>
+<h2 class="lec-title">10. 초보자용 용어 사전</h2>
 <table>
 <tr><th>용어</th><th>쉬운 설명</th></tr>
 <tr><td><b>프로세스</b></td><td>실행 중인 프로그램. 자기만의 메모리를 가짐</td></tr>
