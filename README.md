@@ -52,6 +52,12 @@
 - [컴퓨팅 기본 개념 · 코어·스레드·프로세스](https://p2terghks.github.io/study-notes/docs/quick-reference/computing-basics-reference.html)
 - [네트워크 기본 개념 · IP·DNS·TCP·HTTP](https://p2terghks.github.io/study-notes/docs/quick-reference/network-basics-reference.html)
 
+### 졸업요건 AI 프로젝트 · cap_graduate v3 (최신)
+
+- [핵심 코드 · 미등록 과목 수정과 CNN 학습 요약](cap_graduate_v3/docs/핵심코드_수정과학습_요약.md)
+
+사진의 과목명을 OCR로 읽고 공식 목록과 비교합니다. 목록에 없는 이름은 사용자가 수정하며, 확정한 원문·정답 쌍을 저장해 같은 입력에 재사용하고 CNN 학습에도 반영합니다. 요약본에는 주요 코드, 함수의 입력·출력, 변수·메서드·조건문·반복문 설명, 데이터 흐름도와 화면 동작 설명을 담았습니다.
+
 ### 졸업요건 AI 프로젝트 · cap_graduate v2
 
 - [전체 19개 함수 관계 다이어그램](https://p2terghks.github.io/study-notes/cap_graduate_v2/docs/함수_관계_다이어그램.html)
